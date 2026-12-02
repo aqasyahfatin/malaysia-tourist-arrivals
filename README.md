@@ -1,97 +1,98 @@
 # Predicting & Exploring Foreign Tourist Arrivals to Malaysia Using Machine Learning
 ### WIE2003 Introduction to Data Science Group Assignment UM
 
-> An end-to-end time-series forecasting, demographic segmentation, and interactive dashboard solution that predicts monthly foreign tourist arrivals to Malaysia (2025–2027) using **XGBoost**, **Random Forest**, and **LightGBM** on official MyIMMs immigration data.
+> An OSEMN data-science project that explores monthly foreign tourist arrivals to Malaysia and forecasts them with XGBoost, Random Forest and LightGBM. Results are shown in an interactive Shiny dashboard.
 
-## Key Performance Results & Executive Benchmarks
+## Motivation
+Tourism planners need to anticipate how many visitors will arrive, and from where, to plan staffing, capacity and marketing. This project asks:
+1. How have arrivals changed since 2020, and which countries send the most visitors?
+2. What could total arrivals look like over the next 24 months?
+3. How might arrivals from the top 10 source countries develop in 2025–2027?
+4. Which gender is predicted to dominate arrivals?
 
-Accurate tourist volume forecasting is critical for governmental bodies (Tourism Malaysia) and hospitality enterprises to optimize resource allocation, staffing, and international marketing campaigns. This pipeline evaluates supervised machine learning models against historical immigration arrival baselines across overall national demand and the top 10 source markets.
+## Data
+- **Source:** *Monthly Foreign Tourist Arrivals by Nationality & Sex*, Immigration Department of Malaysia, via [data.gov.my](https://data.gov.my).
+- **Coverage:** Jan 2020 – Oct 2024. After cleaning: **12,934 rows** (58 months × 223 countries).
+- **Used for modelling:** Jan 2022 – Oct 2024 (**34 monthly points**).
+- The raw file is not redistributed in this repo. Download it as described in [`data/raw/README.md`](data/raw/README.md).
 
-### Headline Model Metrics Summary
+## Pipeline (OSEMN)
 
-| Model Architecture | Task / Target | Key Evaluation Metric | Performance | Key Strategic Insight |
-| :--- | :--- | :---: | :---: | :--- |
-| **XGBoost Regressor (Selected)** | **Total Monthly Arrivals (24-Mo)** | **R² Score** | **0.7700** | **Outperforms Random Forest** in capturing non-linear post-pandemic recovery trends |
-| Random Forest Regressor | Total Monthly Arrivals (24-Mo) | R² Score | 0.7500 | Strong ensemble baseline; slightly higher residual variance |
-| **LightGBM Classifier** | **Dominant Gender Classification** | **Macro F1 Score** | **0.9860** | **98.0% Accuracy** detecting demographic shifts (steady rise in female travel) |
-| Random Forest (Vietnam) | Single-Country Top Market | R² Score | **0.8960** | Highest single-country predictive stability due to consistent travel growth |
+| Step | File | Language | Output |
+|---|---|---|---|
+| **O**btain + **S**crub | `scripts/01_obtain_scrub.R` | R | `data/processed/cleaned_arrivals.csv` |
+| **E**xplore | `scripts/02_explore.R` | R | `figures/*.png` |
+| **M**odel + i**N**terpret | `notebooks/03_model_forecast.ipynb` | Python | `data/predictions/*.csv` |
+| Dashboard | `dashboard/app.R` | R / Shiny | interactive app |
+| README tables | `scripts/04_readme_tables.py` | Python | Markdown table printed to the terminal |
 
-### Top 10 Source Market Forecasts (2025–2027 Horizon)
+Data flows one way: `data/raw` → `data/processed` → `data/predictions` → dashboard.
 
-| Rank | Source Country | ISO Code | Predicted Arrivals (2025–2027) | Strategic Focus Area |
-| :---: | :--- | :---: | :---: | :--- |
-| **1** | **Singapore** | `SGP` | **58,287,753** | High-frequency cross-border overland entry; targeted weekend promotions |
-| **2** | **Indonesia** | `IDN` | **12,891,525** | Medical tourism & regional business travel expansion |
-| **3** | **China** | `CHN` | **12,513,021** | Long-haul flight capacity recovery & visa-free travel campaigns |
-| **4** | **Thailand** | `THA` | **6,998,700** | Border tourism & cross-border rail connections |
-| **5** | **Brunei** | `BRN` | **4,614,459** | East Malaysia (Sarawak/Sabah) regional shopping & leisure trips |
-| **6** | **India** | `IND` | **4,531,407** | MICE (Meetings, Incentives, Conferences) & wedding tourism |
-| **7** | **Philippines** | `PHL` | **1,865,058** | Regional air travel & leisure connection expansion |
-| **8** | **South Korea** | `KOR` | **1,754,208** | Winter escape golf & eco-tourism campaigns |
-| **9** | **Australia** | `AUS` | **1,212,171** | High-growth ASEAN emerging tourism segment |
-| **10** | **Bangladesh** | `BGD` | **1,072,479** | Labor mobility & visiting friends/relatives (VFR) segment |
+- **Scrub:** builds an ordered `month_year`, removes `ALL` (totals) and `XXX` (stateless) rows, and checks missing, duplicate and negative values.
+- **Explore:** summary statistics, standard deviation, correlations (male, female and total arrivals are highly correlated, r ≈ 0.99), arrival trend, box plot, top-10 countries, stacked bar by year, top-50 countries per year.
+- **Model:** three groups of models, listed below.
+- **Dashboard:** total forecast, country forecasts, model accuracy, feature importance and gender trends.
 
-## Business Problem & Domain Context
+## Models and results
 
-Tourism is a pillar of Malaysia's national economy, but industry planners face severe operational challenges due to:
-1. **Inaccurate Peak/Low Forecasting**: Flawed volume predictions lead to hotel overbooking or understaffing during holiday spikes.
-2. **Underutilized Demographic Insights**: Failure to track shifting gender and nationality demographics hampers personalized promotional strategies.
-3. **Unoptimized Resource Allocation**: Municipalities and state boards lack granular country-level forecasts to direct international marketing budgets effectively.
+| Task | Model | Forecast period | Metric | Result |
+|---|---|---|---|---|
+| Total monthly arrivals | XGBoost Regressor | Nov 2024 – Oct 2026 (24 months) | R² (test set) | 0.77 |
+| Total monthly arrivals | Random Forest Regressor | Nov 2024 – Oct 2026 (24 months) | R² (test set) | 0.75 |
+| Arrivals per top-10 country | Random Forest (one model per country) | Jan 2025 – Dec 2027 (36 months) | R² per country | see table below |
+| Dominant gender (Male / Female) | LightGBM Classifier | Jan 2025 – Dec 2027 | Accuracy / F1 | 0.98 / 0.99 |
 
----
+XGBoost and Random Forest perform similarly. XGBoost is slightly higher, but the test set is only about 7 months, so this difference should not be over-interpreted.
 
-## Datasets & Data Governance
+### Top 10 source countries: predicted arrivals, Jan 2025 – Dec 2027
 
-Due to repository file size limits, raw and intermediate processed datasets are excluded (`.gitignore`) and cited below.
+> Generate this table with `python scripts/04_readme_tables.py` and paste it here.
 
-* **Primary Data Source**: Official *Monthly Arrivals by Nationality and Sex* dataset published by the **Immigration Department of Malaysia (MyIMMs)** via [data.gov.my](https://data.gov.my).
-* **Temporal Scope**: January 2020 – October 2024 (Model training window: 2022–2024 post-opening data; Forecasting horizon: 2025–2027).
-* **Granularity**: Country-level monthly arrival counts segmented by male and female travelers.
+| Rank | Country | Code | Predicted arrivals (Jan 2025 - Dec 2027) | R² (Random Forest) |
+| :---: | :--- | :---: | ---: | :---: |
+| 1 | Singapore | `SGP` | 63,066,573 | 0.76 |
+| 2 | Indonesia | `IDN` | 13,660,377 | 0.88 |
+| 3 | China | `CHN` | 11,852,409 | 0.88 |
+| 4 | Thailand | `THA` | 6,796,998 | 0.58 |
+| 5 | India | `IND` | 5,121,129 | 0.77 |
+| 6 | Brunei | `BRN` | 4,937,508 | 0.77 |
+| 7 | Philippines | `PHL` | 1,999,998 | 0.76 |
+| 8 | South Korea | `KOR` | 1,782,933 | 0.80 |
+| 9 | Australia | `AUS` | 1,456,002 | 0.87 |
+| 10 | Bangladesh | `BGD` | 1,127,256 | 0.76 |
 
----
-
-## Technical Pipeline & OSEMN Architecture
-
-The project follows the **OSEMN** (Obtain, Scrub, Explore, Model, iNterpret) data science framework combining **R** and **Python**:
-
-[MyIMMs Raw Data] ➔ [R Scrubbing: 01_obtain_scrub.R] ➔ [R EDA: 02_explore.R] ➔ [Python ML Engine: 03_model_forecast.ipynb] ➔ [Interactive R Shiny Dashboard]
-1. **Scrubbing & Normalization**: Resolved missing ISO country codes, removed duplicate records, and structured monthly timestamps.
-2. **Feature Engineering**:
-   * **Cyclical Time Encoding**: Transformed `month` into sine and cosine vectors (`sin_month`, `cos_month`) to preserve calendar periodicity.
-   * **Trend Signals**: Added sequential `month_index`, `year`, and `quarter` features.
-3. **Modeling Engine**:
-   * **Time-Series Regression**: Hyperparameter-tuned **XGBoost** and **Random Forest** models using `RandomizedSearchCV` for total arrival demand.
-   * **Country-Specific Models**: Individual Random Forest regressors fitted for each of the top 10 source markets.
-   * **Demographic Classifier**: **LightGBM Classifier** predicting dominant gender ratios per country-month pair.
-
----
-
-## Failure Analysis
-
-To demonstrate engineering transparency and model interpretability, we highlight key failure modes and limitations:
-
-* **Tree Model Extrapolation Ceiling**: Decision tree ensembles (Random Forest, XGBoost) cannot predict values outside the bounds of their historical training data. Consequently, long-term 36-month forecasts tend to flatten into cyclical historical peaks rather than projecting unconstrained exponential growth.
-* **Volatility Noise in High-Volume Short-Haul Markets**: Highly volatile cross-border markets (e.g., Singapore and Thailand) exhibited higher residual variance and lower $R^2$ scores compared to steady, long-haul growth markets like Vietnam ($R^2 = 0.896$).
-* **Omission of Macro/Exogenous Variables**: The pipeline relies purely on autoregressive and temporal features. External shocks—such as exchange rate fluctuations, jet fuel price hikes, political shifts, or global pandemic restrictions—are not explicitly modeled.
-
-## Project Structure & Quick Start
-
-### Repository Directory Structure
-├── scripts/ │   ├── 01_obtain_scrub.R         # R data cleaning & structural alignment │   └── 02_explore.R              # R EDA summary & plot generation ├── notebooks/ │   └── 03_model_forecast.ipynb   # Python XGBoost, Random Forest & LightGBM pipeline ├── dashboard/ │   └── app.R                     # Interactive R Shiny dashboard UI & server ├── figures/                      # High-resolution exported visuals ├── requirements.txt              # Python library dependencies └── README.md                     # Project documentation
-### Reproducibility Steps
+## How to run (from the repo root)
 ```bash
-# 1. Clone repository
-git clone <your-repository-url>
-cd malaysia-tourist-arrivals-ml
+# 1. Download the dataset and save it as data/raw/arrivals.csv  (see data/raw/README.md)
 
-# 2. Setup Python environment
-python -m venv venv
-source venv/bin/activate
+# 2. R: install packages once, then run the first two steps
+Rscript -e 'install.packages(c("ggplot2","dplyr","scales","shiny","shinydashboard","plotly","lubridate","tidyr","readr","DT"))'
+Rscript scripts/01_obtain_scrub.R
+Rscript scripts/02_explore.R
+
+# 3. Python: models and forecasts
 pip install -r requirements.txt
+jupyter notebook notebooks/03_model_forecast.ipynb      # Restart & Run All
 
-# 3. Execute model training & forecast export
-jupyter nbconvert --to notebook --execute notebooks/03_model_forecast.ipynb
+# 4. Dashboard
+Rscript -e 'shiny::runApp("dashboard")'
+```
 
-# 4. Launch R Shiny Dashboard (via R console)
-Rscript -e "shiny::runApp('dashboard/app.R')"
-Interactive R Shiny DashboardThe project includes a production-ready R Shiny Dashboard allowing non-technical stakeholders (Tourism boards, hotel operators) to:Filter 36-month forecasted arrival volumes by specific target countries.Inspect model evaluation metrics ($R^2$, RMSE, MAE) dynamically.Analyze gender distribution trends and download predicted CSV data tables.
+## Limitations
+- Only **34 monthly data points** are used for modelling, and the total-arrivals models use a random (not time-ordered) train/test split.
+- Country models are scored on the last 20 % of data that they were also trained on, so their R² is optimistic.
+- Tree-based models cannot extrapolate beyond the range of the training data, so forecasts tend to flatten. The shaded "fan bands" use the spread of the forecast, not a true prediction interval.
+- The gender classifier predicts a label that is defined by comparing its own two inputs (male vs female arrivals), so its high accuracy is expected and shows little. The gender forecast (linear trend of total arrivals × historical male ratio) therefore predicts the same gender every month.
+- The dashboard's country list is limited to the top 10 countries by arrivals in 2022–2024.
+
+## Repo structure
+```
+├── data/raw/            raw CSV (download yourself)
+├── data/processed/      cleaned_arrivals.csv
+├── data/predictions/    model outputs used by the dashboard
+├── scripts/             R scripts (Obtain, Scrub, Explore) + README table helper
+├── notebooks/           Python notebook (Model, iNterpret)
+├── dashboard/           Shiny app
+├── figures/             plots from the Explore step
+└── docs/                presentation slides and report
+```
